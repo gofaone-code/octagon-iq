@@ -1,0 +1,30 @@
+name: probe
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check data sources
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          for u in \
+            "https://www.ufc.com/events" \
+            "https://www.ufc.com/event/ufc-335" \
+            "https://www.ufc.com/rankings" \
+            "http://ufcstats.com/statistics/events/upcoming" \
+            "http://ufcstats.com/fighter-details/e5549c82bfb5582d" \
+            "https://www.fightmatrix.com/fighter-search/?fName=Roman&lName=Kopylov" \
+            "https://www.fightmatrix.com/fighter-profile/Roman%20Kopylov/163937/" \
+            "https://www.bestfightodds.com/search?query=Roman+Kopylov" \
+            "https://www.bestfightodds.com/fighters/roman-kopylov-7343" \
+            "https://en.wikipedia.org/w/api.php?action=parse&page=Roman_Kopylov&prop=text&format=json" \
+            "https://www.sherdog.com/fighter/Roman-Kopylov-136223" \
+            "https://www.tapology.com/fightcenter" ; do
+            out=$(curl -s -L -A "$UA" -o /tmp/body -w "%{http_code} %{size_download}" --max-time 25 "$u")
+            title=$(grep -o '<title>[^<]*' /tmp/body | head -1 | cut -c8-80)
+            echo "$out  $u  [$title]"
+          done
+          echo "--- ufc.com event fight count:"; curl -s -A "$UA" https://www.ufc.com/event/ufc-335 | grep -c 'c-listing-fight"' || true
