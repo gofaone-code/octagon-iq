@@ -254,12 +254,12 @@ button, input, select { font: inherit; color: inherit; }
   .hist thead { display: none; }
   .hist tr { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 8px; padding: 10px 0; border-bottom: 1px solid var(--wire); }
   .hist td { padding: 0; border: 0; }
-  .hist td.c-res { grid-row: span 3; }
-  .hist td.c-opp { grid-column: 2; }
-  .hist td.c-date { grid-column: 3; text-align: right; color: var(--dim); }
-  .hist td.c-method { grid-column: 2; }
-  .hist td.c-odds { grid-column: 3; text-align: right; }
-  .hist td.c-event { grid-column: 2 / -1; }
+  .hist td.c-res { grid-column: 1; grid-row: 1 / span 3; }
+  .hist td.c-opp { grid-column: 2; grid-row: 1; }
+  .hist td.c-date { grid-column: 3; grid-row: 1; text-align: right; color: var(--dim); white-space: nowrap; }
+  .hist td.c-method { grid-column: 2; grid-row: 2; }
+  .hist td.c-odds { grid-column: 3; grid-row: 2; text-align: right; }
+  .hist td.c-event { grid-column: 2 / -1; grid-row: 3; }
   .hist td.c-rd { display: none; }
 }
 
