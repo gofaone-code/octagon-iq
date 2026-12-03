@@ -1,1 +1,50 @@
-<!doctype html><meta charset="utf-8"><title>OctagonIQ</title><p>OctagonIQ is warming up…</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OctagonIQ · Upcoming UFC fights, breakdowns and picks</title>
+  <meta name="description" content="Every upcoming UFC card in your local time, with each fighter's last 10 fights, betting lines and a reasoned pick for every bout.">
+  <meta property="og:title" content="OctagonIQ">
+  <meta property="og:description" content="Upcoming UFC cards in your time zone, deep fighter breakdowns and a pick for every fight.">
+  <meta name="theme-color" content="#141922">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30' fill='%23141922' stroke='%23E9B949' stroke-width='6'/%3E%3Crect x='22' y='44' width='28' height='12' fill='%23E5323D'/%3E%3Crect x='50' y='44' width='28' height='12' fill='%233468F2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@600;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="OctagonIQ home">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30"/><rect x="22" y="44" width="28" height="12" class="r"/><rect x="50" y="44" width="28" height="12" class="b"/></svg>
+      <span>Octagon<b>IQ</b></span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#cards" data-nav="cards">Fight cards</a>
+      <a href="#lab" data-nav="lab">Dream matchup</a>
+      <a href="#record" data-nav="record">Track record</a>
+      <a href="#how" data-nav="how">How picks work</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section id="cards" class="view" aria-live="polite">
+      <div class="loading" id="cards-loading">Loading the next cards…</div>
+    </section>
+
+    <section id="lab" class="view" hidden></section>
+    <section id="record" class="view" hidden></section>
+    <section id="how" class="view" hidden></section>
+  </main>
+
+  <footer class="foot">
+    <p>Fight cards, photos, rankings and fighter stats come from <a href="https://www.ufc.com" rel="noopener">UFC.com</a>. Full pro records and opponent rankings come from <a href="https://www.fightmatrix.com" rel="noopener">FightMatrix</a>. Historical betting lines come from <a href="https://www.bestfightodds.com" rel="noopener">BestFightOdds</a>. Images belong to the UFC.</p>
+    <p>For entertainment and research only. Nothing here is betting advice; lines and stats can be wrong or out of date. <span id="updated"></span></p>
+  </footer>
+
+  <template id="tpl-avatar"><span class="avatar"><img alt="" loading="lazy" referrerpolicy="no-referrer"><span class="mono"></span></span></template>
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>
