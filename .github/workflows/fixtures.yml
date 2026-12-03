@@ -1,0 +1,35 @@
+name: fixtures
+on:
+  push:
+    paths: ['.github/workflows/fixtures.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download sample pages
+        run: |
+          mkdir fx && cd fx
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          get(){ curl -s -L -A "$UA" --max-time 30 -o "$1" "$2"; echo "$(wc -c < $1) $1"; sleep 1; }
+          get ufc_events.html https://www.ufc.com/events
+          get ufc_event_335.html https://www.ufc.com/event/ufc-335
+          get ufc_event_fn_dec05.html https://www.ufc.com/event/ufc-fight-night-december-05-2026
+          get ufc_event_334.html https://www.ufc.com/event/ufc-334
+          get ufc_rankings.html https://www.ufc.com/rankings
+          get ufc_athlete_pereira.html https://www.ufc.com/athlete/alex-pereira
+          get ufc_athlete_khabib.html https://www.ufc.com/athlete/khabib-nurmagomedov
+          get ufc_athlete_kopylov.html https://www.ufc.com/athlete/roman-kopylov
+          get fm_search_kopylov.html "https://www.fightmatrix.com/fighter-search/?fName=Roman&lName=Kopylov"
+          get fm_kopylov.html "https://www.fightmatrix.com/fighter-profile/Roman%20Kopylov/163937/"
+          get bfo_search_kopylov.html "https://www.bestfightodds.com/search?query=Roman+Kopylov"
+          get bfo_search_adesanya.html "https://www.bestfightodds.com/search?query=Israel+Adesanya"
+          get bfo_kopylov.html https://www.bestfightodds.com/fighters/roman-kopylov-7343
+          get wiki_kopylov.json "https://en.wikipedia.org/w/api.php?action=parse&page=Roman_Kopylov&prop=text&format=json&formatversion=2"
+      - name: Push to fixtures branch
+        run: |
+          cd fx && git init -q -b fixtures && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "fixtures"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fixtures
