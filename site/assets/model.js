@@ -155,7 +155,7 @@ function matEdge(A, B) {
 
 function contextEdge(A, B, opts) {
   const parts = {};
-  parts.form = 0.3 * (A.form - B.form);
+  if (A.formRaw.length && B.formRaw.length) parts.form = 0.3 * (A.form - B.form);
   parts.experience = 0.12 * (Math.log1p(A.ufcFights) - Math.log1p(B.ufcFights));
   if (A.oppQuality !== null && B.oppQuality !== null) parts.opposition = 1.6 * (A.oppQuality - B.oppQuality);
   if (!opts.prime) {
@@ -311,7 +311,7 @@ function narrative(A, B, S, M, C, R, opts) {
   }
   // Form
   const fA = A.formRaw.filter((r) => r === "W").length, fB = B.formRaw.filter((r) => r === "W").length;
-  if (Math.abs(C.parts.form || 0) > 0.12) {
+  if (C.parts.form !== undefined && Math.abs(C.parts.form) > 0.12) {
     const side = C.parts.form > 0 ? "a" : "b";
     const Z = side === "a" ? A : B, zW = side === "a" ? fA : fB;
     const st = Z.streak && Z.streak.type === "W" && Z.streak.n >= 3 ? ` and is on a ${Z.streak.n}-fight win streak` : "";
