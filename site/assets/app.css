@@ -65,8 +65,11 @@ button, input, select { font: inherit; color: inherit; }
 /* ------------------------------------------------------------------ event switcher */
 .events-strip {
   display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s5) 0 var(--s4);
-  scrollbar-width: thin;
+  scrollbar-width: thin; scrollbar-color: var(--wire) transparent;
 }
+.events-strip::-webkit-scrollbar { height: 6px; }
+.events-strip::-webkit-scrollbar-track { background: transparent; }
+.events-strip::-webkit-scrollbar-thumb { background: var(--wire); border-radius: 99px; }
 .ev-tab {
   flex: 0 0 auto; text-align: left; cursor: pointer;
   background: var(--cage); border: 1px solid var(--wire); border-radius: var(--radius);
