@@ -20,11 +20,13 @@ CACHE_DIR = os.environ.get("OIQ_CACHE", ".cache/http")
 MIN_INTERVAL = {
     "www.ufc.com": 0.5,
     "ufc.com": 0.5,
-    "www.fightmatrix.com": 1.2,
+    "www.fightmatrix.com": 2.0,
     "www.bestfightodds.com": 1.0,
     "en.wikipedia.org": 0.3,
 }
 DEFAULT_INTERVAL = 1.0
+# Hard cap on live requests per host per run (FightMatrix stops answering past ~550).
+MAX_PER_RUN = {"www.fightmatrix.com": 380}
 
 HOUR = 3600
 DAY = 24 * HOUR
@@ -41,6 +43,7 @@ class Fetcher:
         self.stats = {"net": 0, "cache": 0, "stale": 0, "fail": 0}
         self._consec_fail: dict[str, int] = {}
         self.dead_hosts: set[str] = set()
+        self._host_count: dict[str, int] = {}
         self.slow: dict[str, float] = {}
         os.makedirs(cache_dir, exist_ok=True)
 
@@ -110,6 +113,12 @@ class Fetcher:
             return cached
 
         host = urlparse(url).netloc
+        with self._meta:
+            used = self._host_count.get(host, 0)
+            if host in MAX_PER_RUN and used >= MAX_PER_RUN[host] and host not in self.dead_hosts:
+                self.dead_hosts.add(host)
+                print(f"!! reached the per-run limit for {host} ({used} requests); using cache for the rest", flush=True)
+            self._host_count[host] = used + 1
         if host in self.dead_hosts:
             if cached is not None:
                 self._bump("stale")

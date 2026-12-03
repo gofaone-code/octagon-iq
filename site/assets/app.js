@@ -497,7 +497,7 @@ function renderHow() {
     <h2>Small samples</h2>
     <p>A fighter with two UFC fights can have wild per-minute numbers. Every stat is pulled toward the UFC average in proportion to how much Octagon time is behind it, so a debutant's numbers can't swing a pick on their own.</p>
     <h2>Where the data comes from</h2>
-    <p>Cards, start times, photos, rankings and Octagon stats from UFC.com. Full pro records across every promotion, opponents' rankings at the time and records going in from FightMatrix. Historical opening and closing lines from BestFightOdds. Everything updates automatically every six hours.</p>
+    <p>Cards, start times, photos, rankings and Octagon stats from UFC.com. Full pro records across every promotion, opponents' rankings at the time and records going in from FightMatrix, with Wikipedia's record tables for fighters FightMatrix doesn't rank yet. Historical opening and closing lines from BestFightOdds. Everything updates automatically every six hours.</p>
     <p>This is a research tool, not betting advice. MMA is chaotic, and a 70% pick still loses three times in ten.</p>` }));
 }
 

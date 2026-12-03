@@ -39,7 +39,7 @@ It is a hand-tuned v1. As graded picks build up in `history.json`, the weights c
 | What | Where |
 | --- | --- |
 | Cards, segment start times, photos, odds, rankings, Octagon stats | UFC.com |
-| Full pro records across promotions, opponent rank at the time, records going in | FightMatrix |
+| Full pro records across promotions, opponent rank at the time, records going in | FightMatrix (ranked fighters), Wikipedia record tables (fallback) |
 | Historical opening and closing lines | BestFightOdds |
 
 Requests are rate-limited and cached. UFCStats.com and Sherdog are deliberately not used, because both now put an anti-bot check in front of automated visitors.

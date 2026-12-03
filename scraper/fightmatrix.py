@@ -11,10 +11,17 @@ from .util import clean, method_bucket, name_score, norm_name, org_of, parse_dat
 BASE = "https://www.fightmatrix.com"
 
 
+def search_queries(name: str) -> list[str]:
+    """FightMatrix's search box takes one string and only lists currently ranked fighters."""
+    toks = [t for t in re.split(r"\s+", (name or "").strip()) if t]
+    qs = [" ".join(toks)]
+    if len(toks) > 2:
+        qs.append(f"{toks[0]} {toks[-1]}")
+    return qs
+
+
 def search_url(name: str) -> str:
-    toks = norm_name(name).split()
-    first, last = (toks[0], toks[-1]) if len(toks) > 1 else ("", toks[0] if toks else "")
-    return f"{BASE}/fighter-search/?fName={quote(first.title())}&lName={quote(last.title())}"
+    return f"{BASE}/fighter-search/?fName={quote(name.strip())}"
 
 
 def parse_search(html: str) -> list[dict]:

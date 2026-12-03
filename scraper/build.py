@@ -14,7 +14,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 
-from . import bfo, fightmatrix as fm, ufc
+from . import bfo, fightmatrix as fm, ufc, wiki
 from .net import DAY, HOUR, Fetcher
 from .util import american_to_prob, name_score
 
@@ -92,10 +92,13 @@ class Builder:
         return p
 
     def fm_find(self, name: str, record: dict | None, ttl_profile=DAY, max_cands: int = 3) -> dict | None:
-        html = self.f.get(fm.search_url(name), ttl=30 * DAY)
-        if not html:
-            return None
-        cands = fm.best_candidates(fm.parse_search(html), name, limit=max_cands)
+        cands = []
+        for q in fm.search_queries(name):
+            html = self.f.get(fm.search_url(q), ttl=30 * DAY)
+            if html:
+                cands = fm.best_candidates(fm.parse_search(html), name, limit=max_cands)
+            if cands:
+                break
         best, best_score = None, -1.0
         for c in cands:
             p = self.fm_profile_url(c["url"], ttl=ttl_profile)
@@ -113,6 +116,28 @@ class Builder:
             if s > best_score:
                 best, best_score = p, s
         return best if best_score >= 0.8 else None
+
+    def wiki_page(self, title: str, ttl=7 * DAY) -> dict | None:
+        key = "wiki:" + title
+        if key in self.fm_profiles:
+            return self.fm_profiles[key]
+        js = self.f.get(wiki.page_url(title), ttl=ttl)
+        p = wiki.parse_page(js, title) if js else None
+        self.fm_profiles[key] = p
+        return p
+
+    def wiki_find(self, name: str, record: dict | None, ttl=7 * DAY) -> dict | None:
+        js = self.f.get(wiki.search_url(name), ttl=30 * DAY)
+        title = wiki.pick_title(js, name) if js else None
+        if not title:
+            return None
+        p = self.wiki_page(title, ttl=ttl)
+        if not p or not p["fights"]:
+            return None
+        pr = p.get("proRecord")
+        if record and pr and abs(pr["w"] - record["w"]) + abs(pr["l"] - record["l"]) > 3:
+            return None  # probably a different person or a stale table
+        return p
 
     def bfo_lines(self, name: str) -> tuple[list[dict], str | None]:
         html = self.f.get(bfo.search_url(name), ttl=30 * DAY)
@@ -170,8 +195,14 @@ class Builder:
                                     max_cands=2 if lab else 3)
             except Exception as e:  # noqa: BLE001
                 self.errors.append(f"fm {slug}: {e}")
+        if not prof:
+            try:
+                prof = self.wiki_find(p["name"], rec, ttl=DAY if detailed else 7 * DAY)
+            except Exception as e:  # noqa: BLE001
+                self.errors.append(f"wiki {slug}: {e}")
         if prof:
-            p["links"]["fightmatrix"] = prof.get("url")
+            p["recordSource"] = prof.get("source", "fightmatrix")
+            p["links"]["wikipedia" if prof.get("source") == "wikipedia" else "fightmatrix"] = prof.get("url")
             p["dob"] = prof.get("dob")
             p["fmRank"] = prof.get("currentRank")
             p["proDebut"] = prof.get("proDebut")
@@ -220,6 +251,12 @@ class Builder:
                     opp_rec = fm.record_before(op, f["date"]) if op else None
                 except Exception as e:  # noqa: BLE001
                     self.errors.append(f"opp {f.get('opponent')}: {e}")
+            elif f.get("opponentWiki") and not over_budget(0.8):
+                try:
+                    op = self.wiki_page(f["opponentWiki"], ttl=14 * DAY)
+                    opp_rec = wiki.opponent_record_before(op, name, f["date"]) if op else None
+                except Exception as e:  # noqa: BLE001
+                    self.errors.append(f"wiki opp {f.get('opponent')}: {e}")
             if opp_rec:
                 row["oppRecord"] = f"{opp_rec['w']}-{opp_rec['l']}-{opp_rec['d']}"
                 tot = opp_rec["w"] + opp_rec["l"] + opp_rec["d"]
