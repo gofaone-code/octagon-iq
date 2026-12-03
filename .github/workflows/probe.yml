@@ -10,7 +10,5 @@ jobs:
       - name: Inspect ufcstats
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-          curl -s -i -A "$UA" -c /tmp/cj "http://ufcstats.com/statistics/events/upcoming" > /tmp/b1
-          echo "=== HEADERS+BODY (http)"; head -c 3500 /tmp/b1 | sed 's/[[:cntrl:]]//g' | base64 -w0 > /tmp/b1.b64; cat /tmp/b1.b64; echo
-          echo "=== https variant"; curl -s -L -A "$UA" -o /tmp/b2 -w "%{http_code} %{size_download}\n" "https://www.ufcstats.com/statistics/events/upcoming"; grep -o '<title>[^<]*' /tmp/b2 | head -1
-          echo "=== cookies"; cat /tmp/cj | tail -3
+          curl -s -i -L -A "$UA" "https://ufcstats.com/statistics/events/upcoming" > /tmp/b2
+          echo "=== B64"; base64 -w0 /tmp/b2; echo
