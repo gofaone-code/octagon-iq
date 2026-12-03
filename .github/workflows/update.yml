@@ -50,7 +50,7 @@ jobs:
           echo "scrape=$scrape" >> "$GITHUB_OUTPUT"
           echo "scrape=$scrape"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         if: steps.mode.outputs.scrape == 'true'
         with:
           path: .cache/http
@@ -65,9 +65,16 @@ jobs:
 
       - name: Collect fight data
         if: steps.mode.outputs.scrape == 'true'
+        timeout-minutes: 50
         run: |
           pip install -q -r requirements.txt
           python -m scraper.build --out site/data --history datastore/history.json
+
+      - uses: actions/cache/save@v4
+        if: always() && steps.mode.outputs.scrape == 'true'
+        with:
+          path: .cache/http
+          key: http-${{ github.run_id }}
 
       - name: Reuse last data
         if: steps.mode.outputs.scrape != 'true'

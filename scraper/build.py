@@ -21,7 +21,13 @@ from .util import american_to_prob, name_score
 MAX_EVENTS = int(os.environ.get("OIQ_MAX_EVENTS", 6))
 DETAIL_DAYS = int(os.environ.get("OIQ_DETAIL_DAYS", 24))
 MIN_DETAILED = int(os.environ.get("OIQ_MIN_DETAILED", 2))
-LAB_FM_BUDGET = int(os.environ.get("OIQ_LAB_FM_BUDGET", 120))
+LAB_FM_BUDGET = int(os.environ.get("OIQ_LAB_FM_BUDGET", 60))
+TIME_BUDGET = 60 * float(os.environ.get("OIQ_TIME_BUDGET_MIN", 30))
+T_START = time.time()
+
+
+def over_budget(frac: float = 1.0) -> bool:
+    return time.time() - T_START > TIME_BUDGET * frac
 
 LEGENDS = [
     "khabib-nurmagomedov", "georges-st-pierre", "anderson-silva", "jon-jones", "conor-mcgregor",
@@ -63,6 +69,7 @@ class Builder:
         self.athletes: dict[str, dict] = {}
         self.fm_profiles: dict[str, dict] = {}
         self.fm_budget_lab = LAB_FM_BUDGET
+        self._budget_lock = __import__("threading").Lock()
         self.errors: list[str] = []
 
     # ------------------------------------------------------------------ sources
@@ -84,11 +91,11 @@ class Builder:
         self.fm_profiles[url] = p
         return p
 
-    def fm_find(self, name: str, record: dict | None, ttl_profile=DAY) -> dict | None:
+    def fm_find(self, name: str, record: dict | None, ttl_profile=DAY, max_cands: int = 3) -> dict | None:
         html = self.f.get(fm.search_url(name), ttl=30 * DAY)
         if not html:
             return None
-        cands = fm.best_candidates(fm.parse_search(html), name)
+        cands = fm.best_candidates(fm.parse_search(html), name, limit=max_cands)
         best, best_score = None, -1.0
         for c in cands:
             p = self.fm_profile_url(c["url"], ttl=ttl_profile)
@@ -152,11 +159,15 @@ class Builder:
 
         # FightMatrix: full pro record across promotions
         prof = None
-        if not lab or self.fm_budget_lab > 0:
-            if lab:
+        allowed = True
+        if lab and not self.f.is_cached(fm.search_url(p["name"])):
+            with self._budget_lock:
+                allowed = self.fm_budget_lab > 0 and not over_budget(0.85)
                 self.fm_budget_lab -= 1
+        if allowed:
             try:
-                prof = self.fm_find(p["name"], rec, ttl_profile=DAY if detailed else (14 * DAY if lab else 3 * DAY))
+                prof = self.fm_find(p["name"], rec, ttl_profile=DAY if detailed else (14 * DAY if lab else 3 * DAY),
+                                    max_cands=2 if lab else 3)
             except Exception as e:  # noqa: BLE001
                 self.errors.append(f"fm {slug}: {e}")
         if prof:
@@ -203,7 +214,7 @@ class Builder:
             row = {k: f.get(k) for k in ("date", "result", "opponent", "opponentRankThen", "method",
                                           "methodDetail", "bucket", "round", "event", "org")}
             opp_rec = None
-            if f.get("opponentUrl"):
+            if f.get("opponentUrl") and (not over_budget(0.7) or self.f.is_cached(f["opponentUrl"])):
                 try:
                     op = self.fm_profile_url(f["opponentUrl"], ttl=14 * DAY)
                     opp_rec = fm.record_before(op, f["date"]) if op else None
@@ -354,9 +365,11 @@ def main(argv=None):
 
     lab: dict[str, dict] = {}
     with ThreadPoolExecutor(max_workers=6) as ex:
-        for slug, prof in ex.map(run_lab, list(lab_slugs.items())):
+        for i, (slug, prof) in enumerate(ex.map(run_lab, list(lab_slugs.items()))):
             if prof and prof.get("stats"):
                 lab[slug] = prof
+            if i % 40 == 0:
+                log(f"  lab {i + 1}/{len(lab_slugs)} {f.stats}")
     # attach rankings to everyone
     for slug, meta in lab_slugs.items():
         for pool in (fighters, lab):
@@ -392,6 +405,7 @@ def main(argv=None):
         json.dump(history, fh, separators=(",", ":"))
 
     meta = {"generatedAt": now_iso, "seconds": round(time.time() - t0), "fetch": f.stats,
+            "deadHosts": sorted(f.dead_hosts), "slowest": f.slow,
             "events": len(events), "fighters": len(fighters), "lab": len(lab_out), "errors": b.errors[:50]}
     with open(os.path.join(args.out, "meta.json"), "w") as fh:
         json.dump(meta, fh, indent=1)

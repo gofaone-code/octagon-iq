@@ -39,6 +39,9 @@ class Fetcher:
         self._host_last: dict[str, float] = {}
         self._meta = threading.Lock()
         self.stats = {"net": 0, "cache": 0, "stale": 0, "fail": 0}
+        self._consec_fail: dict[str, int] = {}
+        self.dead_hosts: set[str] = set()
+        self.slow: dict[str, float] = {}
         os.makedirs(cache_dir, exist_ok=True)
 
     # -- internals -----------------------------------------------------------
@@ -72,11 +75,22 @@ class Fetcher:
         finally:
             lock.release()
 
+    def _note_fail(self, host: str, status=None):
+        with self._meta:
+            n = self._consec_fail.get(host, 0) + 1
+            self._consec_fail[host] = n
+            if n >= 6 and host not in self.dead_hosts:
+                self.dead_hosts.add(host)
+                print(f"!! giving up on {host} for this run after {n} failures in a row (last status {status})", flush=True)
+
     def _bump(self, k):
         with self._meta:
             self.stats[k] += 1
 
     # -- public --------------------------------------------------------------
+    def is_cached(self, url: str) -> bool:
+        return os.path.exists(self._path(url))
+
     def get(self, url: str, ttl: float = DAY, params: dict | None = None) -> str | None:
         if params:
             url = url + ("&" if "?" in url else "?") + urlencode(params)
@@ -96,21 +110,39 @@ class Fetcher:
             return cached
 
         host = urlparse(url).netloc
-        for attempt in range(3):
+        if host in self.dead_hosts:
+            if cached is not None:
+                self._bump("stale")
+                return cached
+            self._bump("fail")
+            return None
+        for attempt in range(2):
             self._host_wait(host)
+            t0 = time.time()
             try:
-                r = self._session().get(url, timeout=30)
+                r = self._session().get(url, timeout=20)
             except requests.RequestException:
+                self._note_fail(host)
+                if host in self.dead_hosts:
+                    break
                 time.sleep(2 * (attempt + 1))
                 continue
+            dt = time.time() - t0
+            with self._meta:
+                self.slow[host] = max(self.slow.get(host, 0.0), round(dt, 1))
             if r.status_code == 200 and r.text:
                 text = r.text
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with gzip.open(path, "wt", encoding="utf-8") as f:
                     f.write(text)
                 self._bump("net")
+                with self._meta:
+                    self._consec_fail[host] = 0
                 return text
             if r.status_code in (404, 410):
+                break
+            self._note_fail(host, r.status_code)
+            if host in self.dead_hosts:
                 break
             time.sleep(3 * (attempt + 1))
         if cached is not None:
