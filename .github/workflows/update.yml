@@ -1,0 +1,105 @@
+name: Update data & deploy
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours
+  workflow_dispatch:
+    inputs:
+      scrape:
+        description: "Collect fresh data (untick to redeploy the site with the last data)"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ["site/**", "scraper/**", "scripts/**", ".github/workflows/update.yml"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load previous data
+        run: |
+          mkdir -p datastore
+          if git fetch --depth 1 origin data 2>/dev/null; then
+            git --work-tree=datastore checkout FETCH_HEAD -- . 2>/dev/null || true
+            git reset -q
+          fi
+          ls -la datastore
+
+      - name: Decide whether to scrape
+        id: mode
+        run: |
+          scrape=true
+          if [ "${{ github.event_name }}" = "push" ] && [ -f datastore/events.json ]; then
+            # Site-only commits redeploy instantly with the last data; scraper changes re-scrape.
+            if ! git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qE '^(scraper/|scripts/|\.github/)'; then scrape=false; fi
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.scrape }}" = "false" ] && [ -f datastore/events.json ]; then scrape=false; fi
+          echo "scrape=$scrape" >> "$GITHUB_OUTPUT"
+          echo "scrape=$scrape"
+
+      - uses: actions/cache@v4
+        if: steps.mode.outputs.scrape == 'true'
+        with:
+          path: .cache/http
+          key: http-${{ github.run_id }}
+          restore-keys: http-
+
+      - uses: actions/setup-python@v5
+        if: steps.mode.outputs.scrape == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Collect fight data
+        if: steps.mode.outputs.scrape == 'true'
+        run: |
+          pip install -q -r requirements.txt
+          python -m scraper.build --out site/data --history datastore/history.json
+
+      - name: Reuse last data
+        if: steps.mode.outputs.scrape != 'true'
+        run: cp datastore/*.json site/data/
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Snapshot predictions & track record
+        if: steps.mode.outputs.scrape == 'true'
+        run: node scripts/predict.mjs site/data
+
+      - name: Save data branch
+        if: steps.mode.outputs.scrape == 'true'
+        run: |
+          rm -rf /tmp/d && mkdir /tmp/d && cp site/data/*.json /tmp/d/
+          cd /tmp/d && git init -q -b data && git add -A
+          git -c user.name="octagon-iq bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

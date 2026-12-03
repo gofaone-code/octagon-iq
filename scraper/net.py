@@ -1,0 +1,120 @@
+"""Polite HTTP fetching with a gzip disk cache and per-host rate limits."""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import os
+import threading
+import time
+from urllib.parse import urlencode, urlparse
+
+import requests
+
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0 Safari/537.36 OctagonIQ/1.0 (+https://github.com/gofaone-code/octagon-iq)"
+)
+CACHE_DIR = os.environ.get("OIQ_CACHE", ".cache/http")
+
+# Minimum seconds between two requests to the same host.
+MIN_INTERVAL = {
+    "www.ufc.com": 0.5,
+    "ufc.com": 0.5,
+    "www.fightmatrix.com": 1.2,
+    "www.bestfightodds.com": 1.0,
+    "en.wikipedia.org": 0.3,
+}
+DEFAULT_INTERVAL = 1.0
+
+HOUR = 3600
+DAY = 24 * HOUR
+
+
+class Fetcher:
+    def __init__(self, cache_dir: str = CACHE_DIR, offline: bool = False):
+        self.cache_dir = cache_dir
+        self.offline = offline
+        self._local = threading.local()
+        self._host_locks: dict[str, threading.Lock] = {}
+        self._host_last: dict[str, float] = {}
+        self._meta = threading.Lock()
+        self.stats = {"net": 0, "cache": 0, "stale": 0, "fail": 0}
+        os.makedirs(cache_dir, exist_ok=True)
+
+    # -- internals -----------------------------------------------------------
+    def _session(self) -> requests.Session:
+        s = getattr(self._local, "s", None)
+        if s is None:
+            s = requests.Session()
+            s.headers.update({
+                "User-Agent": UA,
+                "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9",
+            })
+            self._local.s = s
+        return s
+
+    def _path(self, url: str) -> str:
+        h = hashlib.sha1(url.encode()).hexdigest()
+        return os.path.join(self.cache_dir, h[:2], h + ".gz")
+
+    def _host_wait(self, host: str):
+        with self._meta:
+            lock = self._host_locks.setdefault(host, threading.Lock())
+        lock.acquire()
+        try:
+            gap = MIN_INTERVAL.get(host, DEFAULT_INTERVAL)
+            last = self._host_last.get(host, 0.0)
+            wait = last + gap - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            self._host_last[host] = time.time()
+        finally:
+            lock.release()
+
+    def _bump(self, k):
+        with self._meta:
+            self.stats[k] += 1
+
+    # -- public --------------------------------------------------------------
+    def get(self, url: str, ttl: float = DAY, params: dict | None = None) -> str | None:
+        if params:
+            url = url + ("&" if "?" in url else "?") + urlencode(params)
+        path = self._path(url)
+        cached = None
+        if os.path.exists(path):
+            age = time.time() - os.path.getmtime(path)
+            try:
+                with gzip.open(path, "rt", encoding="utf-8") as f:
+                    cached = f.read()
+            except Exception:
+                cached = None
+            if cached is not None and (age < ttl or self.offline):
+                self._bump("cache")
+                return cached
+        if self.offline:
+            return cached
+
+        host = urlparse(url).netloc
+        for attempt in range(3):
+            self._host_wait(host)
+            try:
+                r = self._session().get(url, timeout=30)
+            except requests.RequestException:
+                time.sleep(2 * (attempt + 1))
+                continue
+            if r.status_code == 200 and r.text:
+                text = r.text
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with gzip.open(path, "wt", encoding="utf-8") as f:
+                    f.write(text)
+                self._bump("net")
+                return text
+            if r.status_code in (404, 410):
+                break
+            time.sleep(3 * (attempt + 1))
+        if cached is not None:
+            self._bump("stale")
+            return cached
+        self._bump("fail")
+        return None
