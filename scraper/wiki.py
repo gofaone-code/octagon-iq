@@ -22,12 +22,13 @@ def page_url(title: str) -> str:
     return f"{API}?action=parse&page={quote(title)}&prop=text&format=json&formatversion=2&redirects=1"
 
 
-def pick_title(search_json: str, name: str) -> str | None:
+def pick_titles(search_json: str, name: str) -> list[str]:
+    """Candidate article titles, best first (namesakes are disambiguated later by record)."""
     try:
         hits = json.loads(search_json)["query"]["search"]
     except Exception:  # noqa: BLE001
-        return None
-    best, score = None, 0.0
+        return []
+    scored = []
     for h in hits:
         title = h["title"]
         base = re.sub(r"\s*\(.*?\)\s*$", "", title)
@@ -35,9 +36,15 @@ def pick_title(search_json: str, name: str) -> str | None:
         snippet = (h.get("snippet") or "").lower()
         if "mixed martial" in snippet or "fighter" in title.lower():
             s += 0.05
-        if s > score:
-            best, score = title, s
-    return best if score >= 0.85 else None
+        if s >= 0.85:
+            scored.append((s, title))
+    scored.sort(key=lambda x: -x[0])
+    return [t for _, t in scored[:3]]
+
+
+def pick_title(search_json: str, name: str) -> str | None:
+    t = pick_titles(search_json, name)
+    return t[0] if t else None
 
 
 def _record(txt: str) -> dict | None:

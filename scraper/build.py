@@ -128,16 +128,15 @@ class Builder:
 
     def wiki_find(self, name: str, record: dict | None, ttl=7 * DAY) -> dict | None:
         js = self.f.get(wiki.search_url(name), ttl=30 * DAY)
-        title = wiki.pick_title(js, name) if js else None
-        if not title:
-            return None
-        p = self.wiki_page(title, ttl=ttl)
-        if not p or not p["fights"]:
-            return None
-        pr = p.get("proRecord")
-        if record and pr and abs(pr["w"] - record["w"]) + abs(pr["l"] - record["l"]) > 3:
-            return None  # probably a different person or a stale table
-        return p
+        for title in (wiki.pick_titles(js, name) if js else []):
+            p = self.wiki_page(title, ttl=ttl)
+            if not p or not p["fights"]:
+                continue
+            pr = p.get("proRecord")
+            if record and pr and abs(pr["w"] - record["w"]) + abs(pr["l"] - record["l"]) > 3:
+                continue  # a namesake, or a badly out-of-date table
+            return p
+        return None
 
     def bfo_lines(self, name: str) -> tuple[list[dict], str | None]:
         html = self.f.get(bfo.search_url(name), ttl=30 * DAY)

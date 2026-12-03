@@ -32,6 +32,12 @@ def name_score(a: str, b: str) -> float:
     short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
     if all(t in long_ for t in short):
         return 0.9 if short[-1] == long_[-1] or short[0] == long_[0] else 0.8
+    # Same name pieces in another order or spacing ("JunYong Park" / "Park Jun-yong").
+    if len(ta) <= 4 and len(tb) <= 4:
+        from itertools import permutations
+        jb, ja = "".join(tb), "".join(ta)
+        if any("".join(p) == jb for p in permutations(ta)) or any("".join(p) == ja for p in permutations(tb)):
+            return 0.88
     common = len(set(ta) & set(tb))
     return 0.5 * common / max(len(ta), len(tb))
 
