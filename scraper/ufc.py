@@ -160,6 +160,17 @@ def parse_event(html: str, slug: str) -> dict:
         })
         fights.extend(seg_fights)
 
+    # Cards announced before the broadcast split list bouts without segment containers.
+    seen = {f["id"] for f in fights}
+    loose = [f for f in soup.select(".c-listing-fight") if (f.get("data-fmid") or "") not in seen]
+    if loose:
+        extra = [_parse_fight(f, "card", len(fights) + i) for i, f in enumerate(loose)]
+        extra = [f for f in extra if f["red"]["name"] and f["blue"]["name"]]
+        if extra:
+            segments.append({"key": "card", "name": "Fight card" if not segments else "More fights",
+                             "start": None, "broadcast": None, "fights": [f["id"] for f in extra]})
+            fights.extend(extra)
+
     # Main event & five-rounders
     for i, f in enumerate(fights):
         f["order"] = i

@@ -121,7 +121,7 @@ function hero(ev) {
     const d = at(seg.start);
     sched.append(h("div", { class: "row" }, h("span", { class: "seg" }, seg.name), h("span", { class: "when" }, fmtTime.format(d), h("small", {}, fmtDay.format(d)))));
   }
-  if (!ev.segments.length && ev.mainCardStart) {
+  if (!sched.childElementCount && ev.mainCardStart) {
     const d = at(ev.mainCardStart);
     sched.append(h("div", { class: "row" }, h("span", { class: "seg" }, "Main card"), h("span", { class: "when" }, fmtTime.format(d), h("small", {}, fmtDay.format(d)))));
   }
@@ -130,7 +130,7 @@ function hero(ev) {
   const tick = () => {
     const t = first ? countdownText(first) : null;
     const firstSeg = ev.segments.find((s) => s.start === first);
-    cd.replaceChildren(t ? h("span", {}, `${firstSeg ? firstSeg.name : "Event"} starts in `) : "", t || "Live now or finished");
+    cd.replaceChildren(t ? h("span", {}, `${firstSeg ? firstSeg.name : "Main card"} starts in `) : "", t || "Live now or finished");
   };
   tick();
   const timer = setInterval(() => (document.body.contains(cd) ? tick() : clearInterval(timer)), 30000);
