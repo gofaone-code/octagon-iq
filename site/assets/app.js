@@ -1,4 +1,4 @@
-import { predict, americanToProb } from "./model.js";
+import { predict, americanToProb } from "./model.js?v=__BUILD__";
 
 const state = { events: [], fighters: {}, lab: null, history: null, meta: null, slug: null, labOpts: { size: false, prime: true, rounds: 5 } };
 

@@ -98,6 +98,12 @@ jobs:
           git -c user.name="octagon-iq bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "data $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
 
+      - name: Version-stamp assets so browsers fetch fresh copies
+        run: |
+          v="${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}"
+          sed -i "s/__BUILD__/$v/g" site/index.html site/assets/app.js
+          grep -o 'app.js?v=[^"]*' site/index.html
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
