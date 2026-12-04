@@ -332,6 +332,18 @@ function lastTen(A, B, an, bn) {
   return panel;
 }
 
+// Opens a YouTube search for the fight in a new tab (no API key, works for every promotion).
+function watchLink(name, r) {
+  if (!name || !r.opponent) return null;
+  const year = r.date ? r.date.slice(0, 4) : "";
+  const q = [name, "vs", r.opponent, r.org && r.org !== "UFC" ? r.org : "UFC", year, "fight highlights"].filter(Boolean).join(" ");
+  return h("a", {
+    class: "watch", href: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,
+    target: "_blank", rel: "noopener noreferrer",
+    "aria-label": `Watch ${name} vs ${r.opponent} on YouTube (opens in a new tab)`,
+  }, h("span", { "aria-hidden": "true", class: "play" }), "Watch");
+}
+
 function histTable(P) {
   const rows = P.last10 || [];
   if (!rows.length) return h("p", { class: "empty" }, "No fight history found for this fighter.");
@@ -343,7 +355,7 @@ function histTable(P) {
   if (dogs.length) sum += `Underdog ${dogs.length} time${dogs.length > 1 ? "s" : ""} and won ${dogW}. `;
   if (orgs.length) sum += `Promotions: ${orgs.join(", ")}.`;
   const t = h("table", { class: "hist" },
-    h("thead", {}, h("tr", {}, ...["", "Opponent", "Method", "Rd", "Event", "Date", "Closing odds"].map((x) => h("th", { scope: "col" }, x)))));
+    h("thead", {}, h("tr", {}, ...["", "Opponent", "Method", "Rd", "Event", "Date", "Closing odds", ""].map((x) => h("th", { scope: "col" }, x)))));
   const tb = h("tbody");
   for (const r of rows) {
     const d = r.date ? new Date(r.date + "T12:00:00Z") : null;
@@ -355,7 +367,8 @@ function histTable(P) {
       h("td", { class: "c-rd" }, r.round ?? "–"),
       h("td", { class: "c-event" }, r.org ? h("span", { class: `org ${r.org === "UFC" ? "UFC" : ""}` }, r.org) : null, " ", h("small", { style: { display: "inline" } }, r.event || "")),
       h("td", { class: "c-date" }, d ? d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "–"),
-      h("td", { class: "c-odds" }, r.odds !== undefined && r.odds !== null ? signed(r.odds) : "–", r.role ? h("small", { class: `role ${r.role}` }, r.role === "underdog" ? "Underdog" : r.role === "favorite" ? "Favourite" : "Pick'em") : null)));
+      h("td", { class: "c-odds" }, r.odds !== undefined && r.odds !== null ? signed(r.odds) : "–", r.role ? h("small", { class: `role ${r.role}` }, r.role === "underdog" ? "Underdog" : r.role === "favorite" ? "Favourite" : "Pick'em") : null),
+      h("td", { class: "c-watch" }, watchLink(P.name, r))));
   }
   t.append(tb);
   return h("div", {}, h("p", { class: "hist-sum" }, sum), h("div", { style: { overflowX: "auto" } }, t));

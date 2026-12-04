@@ -247,6 +247,14 @@ button, input, select { font: inherit; color: inherit; }
 .org { display: inline-block; padding: 1px 6px; border-radius: 3px; background: var(--cage-2); font-size: 12px; font-weight: 700; color: var(--chalk); }
 .org.UFC { background: #3a1418; color: #ff9aa0; }
 .role { font-size: 12px; font-weight: 700; }
+.hist td.c-watch { text-align: right; white-space: nowrap; }
+.watch {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 99px; border: 1px solid var(--wire);
+  font-size: 13px; font-weight: 600; text-decoration: none; color: var(--chalk);
+}
+.watch:hover { border-color: var(--red); }
+.watch .play { width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent var(--red); }
 .role.underdog { color: var(--gold); }
 .role.favorite { color: var(--dim); }
 .empty { color: var(--dim); }
@@ -259,7 +267,8 @@ button, input, select { font: inherit; color: inherit; }
   .hist td.c-date { grid-column: 3; grid-row: 1; text-align: right; color: var(--dim); white-space: nowrap; }
   .hist td.c-method { grid-column: 2; grid-row: 2; }
   .hist td.c-odds { grid-column: 3; grid-row: 2; text-align: right; }
-  .hist td.c-event { grid-column: 2 / -1; grid-row: 3; }
+  .hist td.c-event { grid-column: 2; grid-row: 3; }
+  .hist td.c-watch { grid-column: 3; grid-row: 3; }
   .hist td.c-rd { display: none; }
 }
 
