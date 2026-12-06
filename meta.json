@@ -1,0 +1,22 @@
+{
+ "generatedAt": "2026-12-06T10:11:17+00:00",
+ "seconds": 349,
+ "fetch": {
+  "net": 226,
+  "cache": 1067,
+  "stale": 0,
+  "fail": 1
+ },
+ "deadHosts": [],
+ "slowest": {
+  "www.ufc.com": 0.3,
+  "en.wikipedia.org": 0.3,
+  "www.fightmatrix.com": 1.7,
+  "www.bestfightodds.com": 0.4,
+  "d29dxerjsp82wz.cloudfront.net": 0.1
+ },
+ "events": 5,
+ "fighters": 94,
+ "lab": 278,
+ "errors": []
+}
