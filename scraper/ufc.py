@@ -1,6 +1,7 @@
 """UFC.com: upcoming events, fight cards, athlete stats, rankings, results."""
 from __future__ import annotations
 
+import json
 import re
 
 from bs4 import BeautifulSoup
@@ -8,6 +9,8 @@ from bs4 import BeautifulSoup
 from .util import clean, parse_mmss, to_float, to_int
 
 BASE = "https://www.ufc.com"
+# Public JSON feed that ufc.com's own event pages load for live results.
+LIVE_EVENT = "https://d29dxerjsp82wz.cloudfront.net/api/v3/event/live/{}.json"
 SEGMENTS = [("main-card", "main", "Main Card"),
             ("prelims-card", "prelims", "Prelims"),
             ("early-prelims", "early", "Early Prelims")]
@@ -34,6 +37,37 @@ def best_src(el) -> str | None:
         if parts:
             return parts[-1]
     return el.get("src")
+
+
+# --------------------------------------------------------------------------- live results
+def event_fmid(html: str) -> str | None:
+    m = re.search(r'"event_fmid"\s*:\s*"(\d+)"', html or "") or re.search(r'c-listing-ticker[^>]*data-fmid="(\d+)"', html or "")
+    return m.group(1) if m else None
+
+
+def parse_live(js: str) -> dict:
+    """FightId -> {final, winner ('red'/'blue'/None), method, round, time}."""
+    try:
+        d = json.loads(js).get("LiveEventDetail") or {}
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for f in d.get("FightCard") or []:
+        winner, outcomes = None, []
+        for x in f.get("Fighters") or []:
+            oc = ((x.get("Outcome") or {}).get("Outcome") or "").lower()
+            outcomes.append(oc)
+            if oc == "win":
+                winner = (x.get("Corner") or "").lower()
+        res = f.get("Result") or {}
+        out[str(f.get("FightId"))] = {
+            "final": (f.get("Status") or "").lower() == "final" or any(outcomes),
+            "winner": winner if winner in ("red", "blue") else None,
+            "method": res.get("Method"),
+            "round": res.get("EndingRound"),
+            "time": res.get("EndingTime"),
+        }
+    return out
 
 
 # --------------------------------------------------------------------------- events list
@@ -195,6 +229,7 @@ def parse_event(html: str, slug: str) -> dict:
         "headline": head,
         "name": f"{pre}: {head}" if pre and head else (head or pre or slug),
         "numbered": bool(pre and re.match(r"UFC \d+", pre)),
+        "fmid": event_fmid(html),
         "venue": clean(venue.get_text(" ")) if venue else None,
         "heroImg": hero or (og.get("content") if og else None),
         "mainCardStart": start or (segments[0]["start"] if segments else None),

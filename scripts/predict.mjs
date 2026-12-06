@@ -19,6 +19,7 @@ for (const e of events) {
   const h = (history.events[e.slug] ||= { name: e.name, start, fights: {} });
   h.name = e.name;
   h.start = start;
+  if (e.fmid) h.fmid = e.fmid;
   if (now >= start) continue; // locked once the event begins
   for (const f of e.fights) {
     const R = fighters[f.red.slug], B = fighters[f.blue.slug];

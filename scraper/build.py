@@ -287,6 +287,15 @@ class Builder:
                 e["note"] = "Fight card not announced yet"
             out.append(e)
         now = time.time()
+        # UFC.com keeps an event on its "upcoming" list for a while after it ends.
+        kept = []
+        for e in out:
+            main = e.get("mainCardStart") or e.get("firstStart")
+            if main and main + 6 * HOUR < now:
+                log(f"skipping finished event {e['slug']}")
+                continue
+            kept.append(e)
+        out = kept
         for i, e in enumerate(out):
             start = e.get("firstStart") or e.get("mainCardStart") or 0
             e["detailed"] = bool(e["fights"]) and (i < MIN_DETAILED or start - now < DETAIL_DAYS * DAY)
@@ -299,28 +308,45 @@ def grade_history(b: Builder, history: dict):
     for slug, ev in history.get("events", {}).items():
         if ev.get("graded") or (ev.get("start") or 0) > now - 6 * HOUR:
             continue
-        page = b.f.get(f"{ufc.BASE}/event/{slug}", ttl=2 * HOUR)
-        if not page:
-            continue
-        e = ufc.parse_event(page, slug)
-        by_id = {f["id"]: f for f in e["fights"]}
+        page = None
+        fmid = ev.get("fmid")
+        if not fmid:
+            page = b.f.get(f"{ufc.BASE}/event/{slug}", ttl=2 * HOUR)
+            fmid = ufc.event_fmid(page) if page else None
+            if fmid:
+                ev["fmid"] = fmid
+        results = {}
+        if fmid:
+            js = b.f.get(ufc.LIVE_EVENT.format(fmid), ttl=HOUR)
+            results = ufc.parse_live(js) if js else {}
+        if not results:
+            # Fallback: results written into the event page itself (appears a few days later).
+            page = page or b.f.get(f"{ufc.BASE}/event/{slug}", ttl=2 * HOUR)
+            if page:
+                for f in ufc.parse_event(page, slug)["fights"]:
+                    ro, bo = (f["red"].get("outcome") or "").lower(), (f["blue"].get("outcome") or "").lower()
+                    if ro or bo:
+                        results[str(f["id"])] = {
+                            "final": True,
+                            "winner": "red" if ro == "win" else ("blue" if bo == "win" else None),
+                            "method": (f.get("result") or {}).get("method"),
+                            "round": (f.get("result") or {}).get("round"),
+                        }
         done = 0
         for fid, pred in ev.get("fights", {}).items():
-            f = by_id.get(fid)
-            if not f:
-                # fight cancelled or re-numbered
-                pred.setdefault("status", "missing")
+            r = results.get(str(fid))
+            if not r:
+                if results and all(x["final"] for x in results.values()):
+                    pred["status"] = "missing"  # cancelled or moved
                 continue
-            ro, bo = (f["red"].get("outcome") or "").lower(), (f["blue"].get("outcome") or "").lower()
-            winner = "red" if ro == "win" else ("blue" if bo == "win" else None)
-            if not winner and not (ro or bo):
+            if not r["final"]:
                 continue
-            pred["winner"] = winner
-            pred["resultMethod"] = (f.get("result") or {}).get("method")
-            pred["resultRound"] = (f.get("result") or {}).get("round")
-            pred["status"] = "graded"
+            pred["winner"] = r["winner"]
+            pred["resultMethod"] = r.get("method")
+            pred["resultRound"] = r.get("round")
+            pred["status"] = "graded" if r["winner"] else "void"  # draws and no contests aren't scored
             done += 1
-        if done and all(p.get("status") in ("graded", "missing") for p in ev.get("fights", {}).values()):
+        if ev.get("fights") and all(p.get("status") in ("graded", "missing", "void") for p in ev["fights"].values()):
             ev["graded"] = True
         log(f"graded {done} fights for {slug}")
 

@@ -518,7 +518,8 @@ function renderHow() {
 async function boot() {
   try {
     const [ev, fi] = await Promise.all([load("events"), load("fighters")]);
-    state.events = (ev.events || []).filter((e) => e.fights.length || e.mainCardStart);
+    const now = Date.now() / 1000;
+    state.events = (ev.events || []).filter((e) => (e.fights.length || e.mainCardStart) && !((e.mainCardStart || e.firstStart) && (e.mainCardStart || e.firstStart) + 6 * 3600 < now));
     state.fighters = fi.fighters || {};
     if (ev.generatedAt) $("#updated").textContent = `Data updated ${fmtDay.format(new Date(ev.generatedAt))}, ${fmtTime.format(new Date(ev.generatedAt))}.`;
   } catch (e) {
