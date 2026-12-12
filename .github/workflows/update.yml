@@ -90,6 +90,10 @@ jobs:
         if: steps.mode.outputs.scrape == 'true'
         run: node scripts/predict.mjs site/data
 
+      - name: Keep a daily copy of the visit counts
+        if: steps.mode.outputs.scrape == 'true'
+        run: node scripts/visits.mjs octagoniq-gofaone site/data datastore || cp datastore/visits.json site/data/ 2>/dev/null || true
+
       - name: Save data branch
         if: steps.mode.outputs.scrape == 'true'
         run: |
