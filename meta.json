@@ -1,0 +1,18 @@
+{
+ "generatedAt": "2026-12-12T13:52:11+00:00",
+ "seconds": 101,
+ "fetch": {
+  "net": 7,
+  "cache": 1405,
+  "stale": 0,
+  "fail": 1
+ },
+ "deadHosts": [],
+ "slowest": {
+  "www.ufc.com": 0.4
+ },
+ "events": 6,
+ "fighters": 116,
+ "lab": 297,
+ "errors": []
+}
